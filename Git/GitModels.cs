@@ -24,6 +24,9 @@ public sealed class FileChange
 
     public bool Staged { get; init; }
 
+    /// <summary>Root folder of the repository this change belongs to (several repositories can be open at once).</summary>
+    public string RepoRoot { get; init; } = "";
+
     public string Letter => Kind switch
     {
         ChangeKind.Modified => "M",
@@ -62,7 +65,7 @@ public sealed class StatusInfo
     public List<FileChange> Staged { get; } = new();
 }
 
-public sealed record StashInfo(string Ref, string Message);
+public sealed record StashInfo(string Ref, string Message, string RepoRoot = "");
 
 public sealed record RefInfo(string FullName, string ShortName, bool IsHead, string Sha)
 {

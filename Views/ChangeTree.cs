@@ -48,6 +48,10 @@ public sealed class TreeNodeVm : INotifyPropertyChanged
     public string RelPath { get; set; } = "";
     public FileChange? Change { get; init; }
     public StashInfo? Stash { get; init; }
+
+    /// <summary>Repository this row belongs to (empty for section headers).</summary>
+    public string RepoRoot { get; init; } = "";
+
     public int Depth { get; set; }
     public ObservableCollection<TreeNodeVm> Children { get; } = new();
 
@@ -177,20 +181,21 @@ public sealed class TreeNodeVm : INotifyPropertyChanged
 
 public static class ChangeTreeBuilder
 {
-    public static TreeNodeVm BuildChangesSection(SectionKind section, string title, IReadOnlyList<FileChange> files, string repoRoot, ISet<string> collapsed)
+    /// <summary>One section ("Changes", "Staged Changes") with one root row per repository that has files in it.</summary>
+    public static TreeNodeVm BuildChangesSection(SectionKind section, string title, IReadOnlyList<(string RepoRoot, IReadOnlyList<FileChange> Files)> groups, ISet<string> collapsed)
     {
         var sectionNode = new TreeNodeVm
         {
             Kind = NodeKind.Section,
             Section = section,
-            Name = $"{title} ({files.Count})",
+            Name = $"{title} ({groups.Sum(g => g.Files.Count)})",
             Key = "S:" + section,
             Depth = 0,
         };
 
-        if (files.Count > 0)
+        foreach (var (repoRoot, files) in groups.Where(g => g.Files.Count > 0))
         {
-            var root = new TreeNodeVm { Kind = NodeKind.Root, Section = section, Name = repoRoot, RelPath = "" };
+            var root = new TreeNodeVm { Kind = NodeKind.Root, Section = section, Name = repoRoot, RelPath = "", RepoRoot = repoRoot };
             var folders = new Dictionary<string, TreeNodeVm>(StringComparer.OrdinalIgnoreCase);
             foreach (var file in files)
             {
@@ -202,7 +207,7 @@ public static class ChangeTreeBuilder
                     acc = acc.Length == 0 ? segments[i] : acc + "/" + segments[i];
                     if (!folders.TryGetValue(acc, out var folder))
                     {
-                        folder = new TreeNodeVm { Kind = NodeKind.Folder, Section = section, Name = segments[i], RelPath = acc };
+                        folder = new TreeNodeVm { Kind = NodeKind.Folder, Section = section, Name = segments[i], RelPath = acc, RepoRoot = repoRoot };
                         folders[acc] = folder;
                         parent.Children.Add(folder);
                     }
@@ -210,12 +215,12 @@ public static class ChangeTreeBuilder
                     parent = folder;
                 }
 
-                parent.Children.Add(new TreeNodeVm { Kind = NodeKind.File, Section = section, Name = segments[^1], RelPath = file.Path, Change = file });
+                parent.Children.Add(new TreeNodeVm { Kind = NodeKind.File, Section = section, Name = segments[^1], RelPath = file.Path, Change = file, RepoRoot = repoRoot });
             }
 
             Compress(root);
             Sort(root);
-            Finish(root, section, 1);
+            Finish(root, section, repoRoot, 1);
             sectionNode.Children.Add(root);
         }
 
@@ -223,7 +228,8 @@ public static class ChangeTreeBuilder
         return sectionNode;
     }
 
-    public static TreeNodeVm BuildStashSection(IReadOnlyList<StashInfo> stashes, bool expanded)
+    /// <param name="showRepoName">Prefix each stash with its repository name (several repositories shown).</param>
+    public static TreeNodeVm BuildStashSection(IReadOnlyList<StashInfo> stashes, bool expanded, bool showRepoName)
     {
         var sectionNode = new TreeNodeVm
         {
@@ -239,9 +245,10 @@ public static class ChangeTreeBuilder
             {
                 Kind = NodeKind.Stash,
                 Section = SectionKind.Stashes,
-                Name = $"{s.Ref}: {s.Message}",
-                Key = "T:" + s.Ref + ":" + s.Message,
+                Name = (showRepoName ? $"[{System.IO.Path.GetFileName(s.RepoRoot)}] " : "") + $"{s.Ref}: {s.Message}",
+                Key = "T:" + s.RepoRoot + "|" + s.Ref + ":" + s.Message,
                 Stash = s,
+                RepoRoot = s.RepoRoot,
                 Depth = 1,
             });
         }
@@ -293,13 +300,13 @@ public static class ChangeTreeBuilder
         }
     }
 
-    private static void Finish(TreeNodeVm node, SectionKind section, int depth)
+    private static void Finish(TreeNodeVm node, SectionKind section, string repoRoot, int depth)
     {
         node.Depth = depth;
-        node.Key = node.Kind == NodeKind.File ? $"{section}:{node.RelPath}" : $"{section}:{node.RelPath}/";
+        node.Key = node.Kind == NodeKind.File ? $"{section}:{repoRoot}|{node.RelPath}" : $"{section}:{repoRoot}|{node.RelPath}/";
         foreach (var c in node.Children)
         {
-            Finish(c, section, depth + 1);
+            Finish(c, section, repoRoot, depth + 1);
         }
     }
 }

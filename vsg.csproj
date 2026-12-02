@@ -10,9 +10,16 @@
     <RootNamespace>VSGit</RootNamespace>
     <Product>VSGit</Product>
     <Version>1.0.0</Version>
+    <ApplicationIcon>Assets\vsg.ico</ApplicationIcon>
+    <Description>Based off Visual Studio's GIT Interface</Description>
     <!-- WPF Fluent ThemeMode is marked experimental -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\vsg.ico" />
+    <Resource Include="Assets\vsg-32.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="AvalonEdit" Version="6.3.0.90" />

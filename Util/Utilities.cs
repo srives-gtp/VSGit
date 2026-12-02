@@ -112,6 +112,7 @@ public static class RecycleBin
 public sealed class AppSettings
 {
     public List<string> RecentRepos { get; set; } = new();
+    public List<string> RecentFiles { get; set; } = new();
     public double ChangesPanelWidth { get; set; } = 430;
 
     private static string FilePath =>
@@ -147,13 +148,17 @@ public sealed class AppSettings
         }
     }
 
-    public void AddRecent(string root)
+    public void AddRecent(string root) => AddTo(RecentRepos, root);
+
+    public void AddRecentFile(string fullPath) => AddTo(RecentFiles, fullPath);
+
+    private void AddTo(List<string> list, string item)
     {
-        RecentRepos.RemoveAll(p => string.Equals(p, root, StringComparison.OrdinalIgnoreCase));
-        RecentRepos.Insert(0, root);
-        if (RecentRepos.Count > 15)
+        list.RemoveAll(p => string.Equals(p, item, StringComparison.OrdinalIgnoreCase));
+        list.Insert(0, item);
+        if (list.Count > 15)
         {
-            RecentRepos.RemoveRange(15, RecentRepos.Count - 15);
+            list.RemoveRange(15, list.Count - 15);
         }
 
         Save();

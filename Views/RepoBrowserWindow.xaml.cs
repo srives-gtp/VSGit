@@ -144,6 +144,8 @@ public partial class RepoBrowserWindow : Window
     private int _historyVersion;
     private bool _busy;
 
+    public GitRepo Repo => _repo;
+
     public RepoBrowserWindow(GitRepo repo)
     {
         InitializeComponent();

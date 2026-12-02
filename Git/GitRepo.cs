@@ -35,6 +35,92 @@ public sealed class GitRepo
         return top.Length == 0 ? null : System.IO.Path.GetFullPath(top);
     }
 
+    /// <summary>
+    /// Other Git repositories this one works with, found the way Visual Studio finds them: projects listed in the
+    /// solution files (*.sln, *.slnx) at the repository root that live outside it (e.g. Stratus.sln lists
+    /// ..\Gtp.Common\... projects, so Gtp.Common is a related repository). Returns their root folders.
+    /// </summary>
+    public static async Task<List<string>> FindRelatedRepoRootsAsync(string root)
+    {
+        var projectDirs = await Task.Run(() => CollectOutsideProjectDirs(root));
+        var related = new List<string>();
+        foreach (var dir in projectDirs)
+        {
+            // One git call per repository, not per project: skip folders inside a repository already found.
+            if (related.Any(r => IsSameOrUnder(dir, r)))
+            {
+                continue;
+            }
+
+            var top = await FindRootAsync(dir);
+            if (top != null && !string.Equals(top, root, StringComparison.OrdinalIgnoreCase) &&
+                !related.Contains(top, StringComparer.OrdinalIgnoreCase))
+            {
+                related.Add(top);
+            }
+        }
+
+        return related.OrderBy(r => r, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static List<string> CollectOutsideProjectDirs(string root)
+    {
+        var dirs = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        IEnumerable<string> solutions;
+        try
+        {
+            solutions = Directory.EnumerateFiles(root, "*.sln").Concat(Directory.EnumerateFiles(root, "*.slnx")).ToList();
+        }
+        catch
+        {
+            return new List<string>();
+        }
+
+        var slnProject = new System.Text.RegularExpressions.Regex("Project\\(\"\\{[^}]+\\}\"\\)\\s*=\\s*\"[^\"]*\",\\s*\"([^\"]+)\"");
+        var slnxProject = new System.Text.RegularExpressions.Regex("<Project\\s+Path=\"([^\"]+)\"");
+        foreach (var solution in solutions)
+        {
+            string text;
+            try
+            {
+                text = File.ReadAllText(solution);
+            }
+            catch
+            {
+                continue;
+            }
+
+            var regex = solution.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase) ? slnxProject : slnProject;
+            foreach (System.Text.RegularExpressions.Match m in regex.Matches(text))
+            {
+                var relative = m.Groups[1].Value;
+                if (System.IO.Path.GetExtension(relative).Length == 0)
+                {
+                    continue; // solution folder, not a project
+                }
+
+                try
+                {
+                    var dir = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(System.IO.Path.Combine(root, relative)));
+                    if (dir != null && !IsSameOrUnder(dir, root) && Directory.Exists(dir))
+                    {
+                        dirs.Add(dir);
+                    }
+                }
+                catch
+                {
+                    // malformed path in a solution file
+                }
+            }
+        }
+
+        return dirs.ToList();
+    }
+
+    private static bool IsSameOrUnder(string path, string folder) =>
+        string.Equals(path.TrimEnd('\\'), folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) ||
+        path.StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase);
+
     public string FullPath(string relPath) => System.IO.Path.Combine(Root, relPath.Replace('/', '\\'));
 
     private Task<GitResult> Git(params string[] args) => GitRunner.RunAsync(Root, args);
@@ -51,10 +137,10 @@ public sealed class GitRepo
             throw new GitException(r.Message);
         }
 
-        return ParseStatus(r.Output);
+        return ParseStatus(r.Output, Root);
     }
 
-    internal static StatusInfo ParseStatus(string output)
+    internal static StatusInfo ParseStatus(string output, string root)
     {
         var info = new StatusInfo();
         var entries = output.Split('\0');
@@ -74,24 +160,24 @@ public sealed class GitRepo
             {
                 // 1 XY sub mH mI mW hH hI path
                 var f = e.Split(' ', 9);
-                AddChange(info, f[1], f[8], null);
+                AddChange(info, f[1], f[8], null, root);
             }
             else if (e[0] == '2')
             {
                 // 2 XY sub mH mI mW hH hI Xscore path \0 origPath
                 var f = e.Split(' ', 10);
                 var orig = i + 1 < entries.Length ? entries[++i] : null;
-                AddChange(info, f[1], f[9], orig);
+                AddChange(info, f[1], f[9], orig, root);
             }
             else if (e[0] == 'u')
             {
                 // u XY sub m1 m2 m3 mW h1 h2 h3 path
                 var f = e.Split(' ', 11);
-                info.Unstaged.Add(new FileChange { Path = f[10], Kind = ChangeKind.Conflicted });
+                info.Unstaged.Add(new FileChange { Path = f[10], Kind = ChangeKind.Conflicted, RepoRoot = root });
             }
             else if (e[0] == '?')
             {
-                info.Unstaged.Add(new FileChange { Path = e[2..], Kind = ChangeKind.Untracked });
+                info.Unstaged.Add(new FileChange { Path = e[2..], Kind = ChangeKind.Untracked, RepoRoot = root });
             }
         }
 
@@ -123,7 +209,7 @@ public sealed class GitRepo
         }
     }
 
-    private static void AddChange(StatusInfo info, string xy, string path, string? orig)
+    private static void AddChange(StatusInfo info, string xy, string path, string? orig, string root)
     {
         var x = xy[0];
         var y = xy[1];
@@ -135,13 +221,14 @@ public sealed class GitRepo
                 Path = path,
                 Kind = kind,
                 Staged = true,
+                RepoRoot = root,
                 OriginalPath = kind is ChangeKind.Renamed or ChangeKind.Copied ? orig : null,
             });
         }
 
         if (y != '.')
         {
-            info.Unstaged.Add(new FileChange { Path = path, Kind = KindFromCode(y) });
+            info.Unstaged.Add(new FileChange { Path = path, Kind = KindFromCode(y), RepoRoot = root });
         }
     }
 
@@ -213,7 +300,7 @@ public sealed class GitRepo
         foreach (var line in SplitLines(r.Output))
         {
             var f = line.Split('\x1f', 2);
-            list.Add(new StashInfo(f[0], f.Length > 1 ? f[1] : ""));
+            list.Add(new StashInfo(f[0], f.Length > 1 ? f[1] : "", Root));
         }
 
         return list;
