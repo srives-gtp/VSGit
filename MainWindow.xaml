@@ -1,0 +1,21 @@
+<Window x:Class="VSGit.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:VSGit.Views"
+        Title="vsg" Height="900" Width="1600" MinWidth="900" MinHeight="500"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        Background="{StaticResource BgBrush}" Foreground="{StaticResource FgBrush}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="300" />
+            <ColumnDefinition Width="1" />
+            <ColumnDefinition x:Name="ChangesColumn" Width="430" MinWidth="300" />
+        </Grid.ColumnDefinitions>
+        <v:DiffView x:Name="Diff" Grid.Column="0" />
+        <!-- 1px divider (matches the 1px header borders) with a 5px invisible drag area on top -->
+        <Rectangle Grid.Column="1" Fill="{StaticResource LineBrush}" SnapsToDevicePixels="True" />
+        <GridSplitter Grid.Column="1" Width="5" Margin="-2,0" HorizontalAlignment="Center" Background="Transparent" Panel.ZIndex="10"
+                      ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" />
+        <v:GitChangesPanel x:Name="Changes" Grid.Column="2" />
+    </Grid>
+</Window>

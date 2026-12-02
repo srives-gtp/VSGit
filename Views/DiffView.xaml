@@ -1,0 +1,87 @@
+<UserControl x:Class="VSGit.Views.DiffView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ae="http://icsharpcode.net/sharpdevelop/avalonedit"
+             Background="{StaticResource EditorBgBrush}">
+    <DockPanel>
+        <!-- Toolbar: change navigation, counters, stage / undo for the shown file -->
+        <Border DockPanel.Dock="Top" Height="{StaticResource HeaderRowHeight}" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="6,0" SnapsToDevicePixels="True">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="PrevBtn" Style="{StaticResource IconButton}" Content="&#xE74A;" ToolTip="Previous change (Shift+F8)" Click="OnPrevChange" />
+                    <Button x:Name="NextBtn" Style="{StaticResource IconButton}" Content="&#xE74B;" ToolTip="Next change (F8)" Click="OnNextChange" />
+                    <TextBlock x:Name="ChangeCountText" Margin="10,0,8,0" VerticalAlignment="Center" Foreground="{StaticResource FgBrush}" />
+                    <Border x:Name="RemovedBadge" Background="{StaticResource RemovedBadgeBrush}" CornerRadius="2" Padding="5,0" Margin="0,0,4,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="RemovedText" Foreground="White" />
+                    </Border>
+                    <Border x:Name="AddedBadge" Background="{StaticResource AddedBadgeBrush}" CornerRadius="2" Padding="5,0" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock x:Name="AddedText" Foreground="White" />
+                    </Border>
+                    <Button x:Name="StageBtn" Style="{StaticResource ToolTextButton}" Click="OnStageClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="StageGlyph" FontFamily="{StaticResource IconFont}" Text="&#xE710;" VerticalAlignment="Center" Margin="0,0,5,0" />
+                            <TextBlock x:Name="StageLabel" Text="Stage" />
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="UndoBtn" Style="{StaticResource ToolTextButton}" Click="OnUndoClick">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7A7;" VerticalAlignment="Center" Margin="0,0,5,0" />
+                            <TextBlock Text="Undo" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock x:Name="NoteText" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource DimFgBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <Grid>
+            <!-- Side-by-side diff -->
+            <Grid x:Name="DiffGrid" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="4" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock x:Name="LeftTitle" Grid.Column="0" Margin="8,4" FontWeight="SemiBold" Foreground="{StaticResource FgBrush}" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="RightTitle" Grid.Column="2" Margin="8,4" FontWeight="SemiBold" Foreground="{StaticResource FgBrush}" TextTrimming="CharacterEllipsis" />
+
+                <ae:TextEditor x:Name="LeftEditor" Grid.Row="1" Grid.Column="0" IsReadOnly="True" ShowLineNumbers="False"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13"
+                               Background="{StaticResource EditorBgBrush}" Foreground="#DCDCDC"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                <GridSplitter Grid.Row="0" Grid.RowSpan="3" Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="{StaticResource LineBrush}" />
+                <ae:TextEditor x:Name="RightEditor" Grid.Row="1" Grid.Column="2" IsReadOnly="True" ShowLineNumbers="False"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13"
+                               Background="{StaticResource EditorBgBrush}" Foreground="#DCDCDC"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+
+                <TextBlock x:Name="LeftStatus" Grid.Row="2" Grid.Column="0" Margin="8,2" HorizontalAlignment="Right" Foreground="{StaticResource DimFgBrush}" />
+                <TextBlock x:Name="RightStatus" Grid.Row="2" Grid.Column="2" Margin="8,2" HorizontalAlignment="Right" Foreground="{StaticResource DimFgBrush}" />
+            </Grid>
+
+            <!-- Single file view (right-click > Open) -->
+            <Grid x:Name="ViewGrid" Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock x:Name="ViewTitle" Margin="8,4" FontWeight="SemiBold" Foreground="{StaticResource FgBrush}" />
+                <ae:TextEditor x:Name="ViewEditor" Grid.Row="1" IsReadOnly="True" ShowLineNumbers="True" LineNumbersForeground="#858585"
+                               FontFamily="{StaticResource CodeFont}" FontSize="13"
+                               Background="{StaticResource EditorBgBrush}" Foreground="#DCDCDC"
+                               HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" />
+                <TextBlock x:Name="ViewStatus" Grid.Row="2" Margin="8,2" HorizontalAlignment="Right" Foreground="{StaticResource DimFgBrush}" />
+            </Grid>
+
+            <TextBlock x:Name="Placeholder" Text="Select a file in Git Changes to see its changes." HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Foreground="{StaticResource DimFgBrush}" FontSize="14" TextWrapping="Wrap" />
+        </Grid>
+    </DockPanel>
+</UserControl>

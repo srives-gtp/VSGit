@@ -1,0 +1,112 @@
+<UserControl x:Class="VSGit.Views.GitChangesPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:VSGit.Views"
+             Background="{StaticResource PanelBrush}">
+    <UserControl.Resources>
+        <HierarchicalDataTemplate DataType="{x:Type v:TreeNodeVm}" ItemsSource="{Binding Children}">
+            <Grid Background="Transparent">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="24" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{Binding GlyphText}" FontFamily="{Binding GlyphFont}" Foreground="{Binding GlyphBrush}" FontSize="12"
+                           Margin="0,0,6,0" VerticalAlignment="Center" Visibility="{Binding HasGlyph, Converter={StaticResource BoolToVis}}" />
+                <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="{Binding Weight}" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" ToolTip="{Binding ToolTipText}" />
+                <StackPanel x:Name="Actions" Grid.Column="2" Orientation="Horizontal" Visibility="Collapsed">
+                    <Button Style="{StaticResource RowButton}" Content="&#xE7A7;" ToolTip="Undo changes" Click="OnRowUndo"
+                            Visibility="{Binding ShowUndo, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource RowButton}" Content="&#xE710;" ToolTip="Stage" Click="OnRowStage"
+                            Visibility="{Binding ShowStage, Converter={StaticResource BoolToVis}}" />
+                    <Button Style="{StaticResource RowButton}" Content="&#xE738;" ToolTip="Unstage" Click="OnRowUnstage"
+                            Visibility="{Binding ShowUnstage, Converter={StaticResource BoolToVis}}" />
+                </StackPanel>
+                <TextBlock Grid.Column="3" Text="{Binding StatusLetter}" Foreground="{Binding StatusBrush}" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Grid>
+            <HierarchicalDataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True">
+                    <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter TargetName="Actions" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </HierarchicalDataTemplate.Triggers>
+        </HierarchicalDataTemplate>
+    </UserControl.Resources>
+
+    <DockPanel>
+        <!-- Title -->
+        <Border DockPanel.Dock="Top" Height="{StaticResource HeaderRowHeight}" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,0,0,1" Padding="8,0" SnapsToDevicePixels="True">
+            <TextBlock x:Name="TitleText" Text="Git Changes" Foreground="{StaticResource FgBrush}" VerticalAlignment="Center" />
+        </Border>
+
+        <!-- Repository / branch / fetch-pull-push-sync -->
+        <Grid DockPanel.Dock="Top" Margin="6,6,6,2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ComboBox x:Name="RepoCombo" Grid.Column="0" Margin="0,0,4,0" DisplayMemberPath="Display" SelectionChanged="OnRepoComboChanged" ToolTip="Repository" MinHeight="28" />
+            <ComboBox x:Name="BranchCombo" Grid.Column="1" Margin="0,0,4,0" SelectionChanged="OnBranchComboChanged" ToolTip="Branch" MinHeight="28" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                <Button x:Name="FetchBtn" Style="{StaticResource IconButton}" Content="&#xE896;" ToolTip="Fetch" Click="OnFetch" />
+                <Button x:Name="PullBtn" Style="{StaticResource IconButton}" Content="&#xE74B;" ToolTip="Pull" Click="OnPull" />
+                <Button x:Name="PushBtn" Style="{StaticResource IconButton}" Content="&#xE74A;" ToolTip="Push" Click="OnPush" />
+                <Button x:Name="SyncBtn" Style="{StaticResource IconButton}" Content="&#xE895;" ToolTip="Sync (Pull then Push)" Click="OnSync" />
+                <Button x:Name="MoreBtn" Style="{StaticResource IconButton}" Content="&#xE712;" ToolTip="More actions" Click="OnMore" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Incoming / outgoing -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,2,6,4">
+            <TextBlock x:Name="AheadBehindText" Foreground="{StaticResource FgBrush}" VerticalAlignment="Center" ToolTip="Incoming / outgoing commits" />
+            <TextBlock Margin="12,0,0,0" VerticalAlignment="Center">
+                <Hyperlink Foreground="{StaticResource LinkBrush}" Click="OnViewAllCommits">View all commits</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Commit message -->
+        <Grid DockPanel.Dock="Top" Margin="6,2">
+            <TextBox x:Name="MessageInput" MinHeight="70" MaxHeight="200" AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top" PreviewKeyDown="OnMessageKeyDown"
+                     TextChanged="OnMessageChanged" />
+            <TextBlock x:Name="MessageWatermark" Style="{StaticResource Watermark}" Text="Enter a message &lt;Required&gt;" Margin="12,8,0,0"
+                       VerticalAlignment="Top" HorizontalAlignment="Left" />
+        </Grid>
+
+        <!-- Commit split button + Amend -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,6,6,6">
+            <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="3">
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="CommitBtn" Style="{StaticResource FlatButton}" Content="Commit All" Click="OnCommitClick" ToolTip="Commit (Ctrl+Enter)" />
+                    <Button x:Name="CommitDropBtn" Style="{StaticResource FlatButton}" Padding="6,3" Click="OnCommitDropClick" ToolTip="More commit options">
+                        <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" VerticalAlignment="Center" />
+                    </Button>
+                </StackPanel>
+            </Border>
+            <CheckBox x:Name="AmendBox" Content="Amend" Margin="14,0,0,0" VerticalAlignment="Center" Checked="OnAmendChecked" />
+        </StackPanel>
+
+        <!-- Busy / result line -->
+        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Padding="8,3">
+            <TextBlock x:Name="StatusText" Foreground="{StaticResource DimFgBrush}" TextTrimming="CharacterEllipsis" />
+        </Border>
+
+        <!-- Staged / Changes / Stashes -->
+        <TreeView x:Name="Tree" Style="{StaticResource VsTree}" Margin="0,2,0,0"
+                  SelectedItemChanged="OnTreeSelectionChanged"
+                  MouseDoubleClick="OnTreeDoubleClick"
+                  PreviewMouseRightButtonDown="OnTreeRightButtonDown"
+                  ContextMenuOpening="OnTreeContextMenuOpening"
+                  KeyDown="OnTreeKeyDown">
+            <TreeView.ContextMenu>
+                <ContextMenu />
+            </TreeView.ContextMenu>
+        </TreeView>
+    </DockPanel>
+</UserControl>
